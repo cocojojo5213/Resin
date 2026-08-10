@@ -32,6 +32,7 @@ type SubscriptionResponse struct {
 	HealthyNodeCount        int    `json:"healthy_node_count"`
 	Ephemeral               bool   `json:"ephemeral"`
 	IncrementalAliveNodes   bool   `json:"incremental_alive_nodes"`
+	ActiveProbeEnabled      bool   `json:"active_probe_enabled"`
 	EphemeralNodeEvictDelay string `json:"ephemeral_node_evict_delay"`
 	Enabled                 bool   `json:"enabled"`
 	CreatedAt               string `json:"created_at"`
@@ -74,6 +75,7 @@ func (s *ControlPlaneService) subToResponse(sub *subscription.Subscription) Subs
 		HealthyNodeCount:        healthyNodeCount,
 		Ephemeral:               sub.Ephemeral(),
 		IncrementalAliveNodes:   sub.IncrementalAliveNodes(),
+		ActiveProbeEnabled:      sub.ActiveProbeEnabled(),
 		EphemeralNodeEvictDelay: time.Duration(sub.EphemeralNodeEvictDelayNs()).String(),
 		Enabled:                 sub.Enabled(),
 		CreatedAt:               time.Unix(0, sub.CreatedAtNs).UTC().Format(time.RFC3339Nano),
@@ -124,6 +126,7 @@ type CreateSubscriptionRequest struct {
 	Enabled                 *bool   `json:"enabled"`
 	Ephemeral               *bool   `json:"ephemeral"`
 	IncrementalAliveNodes   *bool   `json:"incremental_alive_nodes"`
+	ActiveProbeEnabled      *bool   `json:"active_probe_enabled"`
 	EphemeralNodeEvictDelay *string `json:"ephemeral_node_evict_delay"`
 }
 
@@ -205,6 +208,10 @@ func (s *ControlPlaneService) CreateSubscription(req CreateSubscriptionRequest) 
 	if req.IncrementalAliveNodes != nil {
 		incrementalAliveNodes = *req.IncrementalAliveNodes
 	}
+	activeProbeEnabled := true
+	if req.ActiveProbeEnabled != nil {
+		activeProbeEnabled = *req.ActiveProbeEnabled
+	}
 	ephemeralNodeEvictDelay := defaultSubscriptionEphemeralNodeEvictDelay
 	if req.EphemeralNodeEvictDelay != nil {
 		d, err := time.ParseDuration(*req.EphemeralNodeEvictDelay)
@@ -230,6 +237,7 @@ func (s *ControlPlaneService) CreateSubscription(req CreateSubscriptionRequest) 
 		Enabled:                   enabled,
 		Ephemeral:                 ephemeral,
 		IncrementalAliveNodes:     incrementalAliveNodes,
+		ActiveProbeEnabled:        activeProbeEnabled,
 		EphemeralNodeEvictDelayNs: int64(ephemeralNodeEvictDelay),
 		CreatedAtNs:               now,
 		UpdatedAtNs:               now,
@@ -243,6 +251,7 @@ func (s *ControlPlaneService) CreateSubscription(req CreateSubscriptionRequest) 
 	sub.SetSourceType(sourceType)
 	sub.SetContent(content)
 	sub.SetIncrementalAliveNodes(incrementalAliveNodes)
+	sub.SetActiveProbeEnabled(activeProbeEnabled)
 	sub.SetEphemeralNodeEvictDelayNs(int64(ephemeralNodeEvictDelay))
 	sub.CreatedAtNs = now
 	sub.UpdatedAtNs = now
@@ -354,6 +363,13 @@ func (s *ControlPlaneService) UpdateSubscription(id string, patchJSON json.RawMe
 		newIncrementalAliveNodes = b
 	}
 
+	newActiveProbeEnabled := sub.ActiveProbeEnabled()
+	if b, ok, err := patch.optionalBool("active_probe_enabled"); err != nil {
+		return nil, err
+	} else if ok {
+		newActiveProbeEnabled = b
+	}
+
 	newEphemeralNodeEvictDelay := sub.EphemeralNodeEvictDelayNs()
 	if d, ok, err := patch.optionalDurationString("ephemeral_node_evict_delay"); err != nil {
 		return nil, err
@@ -375,6 +391,7 @@ func (s *ControlPlaneService) UpdateSubscription(id string, patchJSON json.RawMe
 		Enabled:                   newEnabled,
 		Ephemeral:                 newEphemeral,
 		IncrementalAliveNodes:     newIncrementalAliveNodes,
+		ActiveProbeEnabled:        newActiveProbeEnabled,
 		EphemeralNodeEvictDelayNs: newEphemeralNodeEvictDelay,
 		CreatedAtNs:               sub.CreatedAtNs,
 		UpdatedAtNs:               now,
@@ -388,6 +405,7 @@ func (s *ControlPlaneService) UpdateSubscription(id string, patchJSON json.RawMe
 	sub.SetContent(newContent)
 	sub.SetEphemeral(newEphemeral)
 	sub.SetIncrementalAliveNodes(newIncrementalAliveNodes)
+	sub.SetActiveProbeEnabled(newActiveProbeEnabled)
 	sub.SetEphemeralNodeEvictDelayNs(newEphemeralNodeEvictDelay)
 	sub.UpdatedAtNs = now
 

@@ -68,6 +68,17 @@ func TestMigrateStateDB_UpgradesLegacyPlatformsColumns(t *testing.T) {
 	if ok, err := hasTableColumn(db, "endpoints", "enabled"); err != nil || !ok {
 		t.Fatalf("expected migrated column endpoints.enabled, ok=%v err=%v", ok, err)
 	}
+	if ok, err := hasTable(db, "subscription_probe_policies"); err != nil || !ok {
+		t.Fatalf("expected host subscription probe policy table, ok=%v err=%v", ok, err)
+	}
+	var hostVersion int
+	var hostDirty bool
+	if err := db.QueryRow("SELECT version, dirty FROM host_schema_migrations LIMIT 1").Scan(&hostVersion, &hostDirty); err != nil {
+		t.Fatalf("read host_schema_migrations: %v", err)
+	}
+	if hostVersion != 1 || hostDirty {
+		t.Fatalf("host migration state: version=%d dirty=%v", hostVersion, hostDirty)
+	}
 }
 
 func TestMigrateStateDB_AddsEnabledToExistingEndpoints(t *testing.T) {
@@ -571,7 +582,8 @@ func TestStateRepo_Subscriptions_CRUD(t *testing.T) {
 	s := model.Subscription{
 		ID: "sub-1", Name: "MySub", URL: "https://example.com/sub",
 		UpdateIntervalNs: int64(30 * time.Second), Enabled: true,
-		Ephemeral: false, EphemeralNodeEvictDelayNs: int64(72 * time.Hour), CreatedAtNs: now, UpdatedAtNs: now,
+		Ephemeral: false, ActiveProbeEnabled: false,
+		EphemeralNodeEvictDelayNs: int64(72 * time.Hour), CreatedAtNs: now, UpdatedAtNs: now,
 	}
 	if err := repo.UpsertSubscription(s); err != nil {
 		t.Fatal(err)
@@ -584,15 +596,22 @@ func TestStateRepo_Subscriptions_CRUD(t *testing.T) {
 	if len(list) != 1 || list[0].URL != "https://example.com/sub" {
 		t.Fatalf("unexpected list: %+v", list)
 	}
+	if list[0].ActiveProbeEnabled {
+		t.Fatal("expected persisted automatic probe policy to be disabled")
+	}
 
 	// Update.
 	s.URL = "https://example.com/sub-v2"
+	s.ActiveProbeEnabled = true
 	if err := repo.UpsertSubscription(s); err != nil {
 		t.Fatal(err)
 	}
 	list, _ = repo.ListSubscriptions()
 	if list[0].URL != "https://example.com/sub-v2" {
 		t.Fatalf("expected updated URL, got %s", list[0].URL)
+	}
+	if !list[0].ActiveProbeEnabled {
+		t.Fatal("expected persisted automatic probe policy to be enabled")
 	}
 
 	// Delete.
@@ -602,6 +621,13 @@ func TestStateRepo_Subscriptions_CRUD(t *testing.T) {
 	list, _ = repo.ListSubscriptions()
 	if len(list) != 0 {
 		t.Fatal("expected empty after delete")
+	}
+	var policyCount int
+	if err := repo.db.QueryRow("SELECT COUNT(*) FROM subscription_probe_policies").Scan(&policyCount); err != nil {
+		t.Fatalf("count probe policies: %v", err)
+	}
+	if policyCount != 0 {
+		t.Fatalf("expected probe policy cascade delete, got %d rows", policyCount)
 	}
 }
 

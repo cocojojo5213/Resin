@@ -305,7 +305,13 @@ func (r *StateRepo) UpsertSubscription(s model.Subscription) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
-	_, err := r.db.Exec(`
+	tx, err := r.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	_, err = tx.Exec(`
 			INSERT INTO subscriptions (id, name, source_type, url, content, update_interval_ns, enabled,
 			                           ephemeral, incremental_alive_nodes, ephemeral_node_evict_delay_ns, created_at_ns, updated_at_ns)
 			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -322,7 +328,18 @@ func (r *StateRepo) UpsertSubscription(s model.Subscription) error {
 				updated_at_ns      = excluded.updated_at_ns
 		`, s.ID, s.Name, s.SourceType, s.URL, s.Content, s.UpdateIntervalNs, s.Enabled,
 		s.Ephemeral, s.IncrementalAliveNodes, s.EphemeralNodeEvictDelayNs, s.CreatedAtNs, s.UpdatedAtNs)
-	return err
+	if err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`
+		INSERT INTO subscription_probe_policies (subscription_id, active_probe_enabled)
+		VALUES (?, ?)
+		ON CONFLICT(subscription_id) DO UPDATE SET
+			active_probe_enabled = excluded.active_probe_enabled
+	`, s.ID, s.ActiveProbeEnabled); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // DeleteSubscription removes a subscription by ID.
@@ -343,8 +360,11 @@ func (r *StateRepo) DeleteSubscription(id string) error {
 
 // ListSubscriptions returns all subscriptions.
 func (r *StateRepo) ListSubscriptions() ([]model.Subscription, error) {
-	rows, err := r.db.Query(`SELECT id, name, source_type, url, content, update_interval_ns, enabled,
-		ephemeral, incremental_alive_nodes, ephemeral_node_evict_delay_ns, created_at_ns, updated_at_ns FROM subscriptions`)
+	rows, err := r.db.Query(`SELECT s.id, s.name, s.source_type, s.url, s.content, s.update_interval_ns, s.enabled,
+		s.ephemeral, s.incremental_alive_nodes, COALESCE(p.active_probe_enabled, 1),
+		s.ephemeral_node_evict_delay_ns, s.created_at_ns, s.updated_at_ns
+		FROM subscriptions AS s
+		LEFT JOIN subscription_probe_policies AS p ON p.subscription_id = s.id`)
 	if err != nil {
 		return nil, err
 	}
@@ -354,7 +374,8 @@ func (r *StateRepo) ListSubscriptions() ([]model.Subscription, error) {
 	for rows.Next() {
 		var s model.Subscription
 		if err := rows.Scan(&s.ID, &s.Name, &s.SourceType, &s.URL, &s.Content, &s.UpdateIntervalNs, &s.Enabled,
-			&s.Ephemeral, &s.IncrementalAliveNodes, &s.EphemeralNodeEvictDelayNs, &s.CreatedAtNs, &s.UpdatedAtNs); err != nil {
+			&s.Ephemeral, &s.IncrementalAliveNodes, &s.ActiveProbeEnabled,
+			&s.EphemeralNodeEvictDelayNs, &s.CreatedAtNs, &s.UpdatedAtNs); err != nil {
 			return nil, err
 		}
 		if s.SourceType == "" {

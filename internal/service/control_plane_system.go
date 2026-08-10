@@ -111,6 +111,7 @@ var subscriptionPatchAllowedFields = map[string]bool{
 	"enabled":                    true,
 	"ephemeral":                  true,
 	"incremental_alive_nodes":    true,
+	"active_probe_enabled":       true,
 	"ephemeral_node_evict_delay": true,
 }
 

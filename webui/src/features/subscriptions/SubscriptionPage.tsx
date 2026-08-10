@@ -52,6 +52,7 @@ const subscriptionCreateSchema = z.object({
   enabled: z.boolean(),
   ephemeral: z.boolean(),
   incremental_alive_nodes: z.boolean(),
+  active_probe_enabled: z.boolean(),
 }).superRefine((value, ctx) => {
   const url = value.url.trim();
   const content = value.content.trim();
@@ -80,6 +81,7 @@ const LOCAL_SOURCE_UPDATE_INTERVAL = "12h";
 const SUBSCRIPTION_DISABLE_HINT = "禁用订阅后，相关节点不会参与平台路由、健康统计或自动探测。";
 const SUBSCRIPTION_EPHEMERAL_HINT = "临时订阅的非健康节点会在一段时间后被自动删除。订阅本身不会被删除。";
 const SUBSCRIPTION_INCREMENTAL_HINT = "开启后刷新时保留当前仍存活的旧节点，仅清理失效旧节点，并合并新订阅内容；关闭后仅保留刷新后的订阅内容。";
+const SUBSCRIPTION_ACTIVE_PROBE_HINT = "关闭后仍会刷新并解析订阅，但节点不会进入自动出口或延迟探测；管理员仍可手动探测。";
 
 function extractHostname(url: string): string {
   try {
@@ -100,6 +102,7 @@ function subscriptionToEditForm(subscription: Subscription): SubscriptionEditFor
     enabled: subscription.enabled,
     ephemeral: subscription.ephemeral,
     incremental_alive_nodes: subscription.incremental_alive_nodes,
+    active_probe_enabled: subscription.active_probe_enabled,
   };
 }
 
@@ -193,6 +196,7 @@ export function SubscriptionPage() {
       enabled: true,
       ephemeral: false,
       incremental_alive_nodes: false,
+      active_probe_enabled: true,
     },
   });
 
@@ -211,6 +215,7 @@ export function SubscriptionPage() {
       enabled: true,
       ephemeral: false,
       incremental_alive_nodes: false,
+      active_probe_enabled: true,
     },
   });
 
@@ -266,6 +271,7 @@ export function SubscriptionPage() {
         enabled: true,
         ephemeral: false,
         incremental_alive_nodes: false,
+        active_probe_enabled: true,
       });
       showToast("success", t("订阅 {{name}} 创建成功", { name: created.name }));
     },
@@ -287,6 +293,7 @@ export function SubscriptionPage() {
         enabled: formData.enabled,
         ephemeral: formData.ephemeral,
         incremental_alive_nodes: formData.incremental_alive_nodes,
+        active_probe_enabled: formData.active_probe_enabled,
         ...(formData.source_type === "remote"
           ? { url: formData.url.trim() }
           : { content: formData.content }),
@@ -437,6 +444,7 @@ export function SubscriptionPage() {
       enabled: values.enabled,
       ephemeral: values.ephemeral,
       incremental_alive_nodes: values.incremental_alive_nodes,
+      active_probe_enabled: values.active_probe_enabled,
       ...(values.source_type === "remote"
         ? { url: values.url.trim() }
         : { content: values.content }),
@@ -933,6 +941,26 @@ export function SubscriptionPage() {
                   </div>
 
                   <div className="field-group">
+                    <label className="field-label" htmlFor="edit-sub-active-probe" style={{ visibility: "hidden" }}>
+                      {t("自动探测")}
+                    </label>
+                    <div className="subscription-switch-item">
+                      <label className="subscription-switch-label" htmlFor="edit-sub-active-probe">
+                        <span>{t("自动探测")}</span>
+                        <span
+                          className="subscription-info-icon"
+                          title={t(SUBSCRIPTION_ACTIVE_PROBE_HINT)}
+                          aria-label={t(SUBSCRIPTION_ACTIVE_PROBE_HINT)}
+                          tabIndex={0}
+                        >
+                          <Info size={13} />
+                        </span>
+                      </label>
+                      <Switch id="edit-sub-active-probe" {...editForm.register("active_probe_enabled")} />
+                    </div>
+                  </div>
+
+                  <div className="field-group">
                     <label className="field-label" htmlFor="edit-sub-ephemeral-evict-delay">
                       {t("临时节点驱逐延迟")}
                     </label>
@@ -1160,6 +1188,26 @@ export function SubscriptionPage() {
                     </span>
                   </label>
                   <Switch id="create-sub-incremental-alive-nodes" {...createForm.register("incremental_alive_nodes")} />
+                </div>
+              </div>
+
+              <div className="field-group">
+                <label className="field-label" htmlFor="create-sub-active-probe" style={{ visibility: "hidden" }}>
+                  {t("自动探测")}
+                </label>
+                <div className="subscription-switch-item">
+                  <label className="subscription-switch-label" htmlFor="create-sub-active-probe">
+                    <span>{t("自动探测")}</span>
+                    <span
+                      className="subscription-info-icon"
+                      title={t(SUBSCRIPTION_ACTIVE_PROBE_HINT)}
+                      aria-label={t(SUBSCRIPTION_ACTIVE_PROBE_HINT)}
+                      tabIndex={0}
+                    >
+                      <Info size={13} />
+                    </span>
+                  </label>
+                  <Switch id="create-sub-active-probe" {...createForm.register("active_probe_enabled")} />
                 </div>
               </div>
 

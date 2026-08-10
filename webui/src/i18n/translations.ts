@@ -606,6 +606,9 @@ Note: Once enabled, requests without authentication information are rejected ins
   "临时订阅的非健康节点会在一段时间后被自动删除。订阅本身不会被删除。":
     "Unhealthy nodes in temporary subscriptions will be auto-removed after a delay. The subscription itself will not be deleted.",
   "存活节点增量模式": "Incremental Alive Nodes",
+  "自动探测": "Automatic Probing",
+  "关闭后仍会刷新并解析订阅，但节点不会进入自动出口或延迟探测；管理员仍可手动探测。":
+    "When disabled, the subscription is still refreshed and parsed, but its nodes skip automatic egress and latency probes. Administrators can still probe manually.",
   "开启后刷新时保留当前仍存活的旧节点，仅清理失效旧节点，并合并新订阅内容；关闭后仅保留刷新后的订阅内容。":
     "When enabled, refresh keeps existing old nodes that are still alive, removes only stale old nodes, and merges the new subscription content. When disabled, only the refreshed subscription content is kept.",
   "开始测试": "Start test",

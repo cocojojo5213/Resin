@@ -401,6 +401,31 @@ func (p *GlobalNodePool) IsNodeDisabled(hash node.Hash) bool {
 	return entry.IsDisabledBySubscriptions(p.MakeSubLookup())
 }
 
+// ShouldAutoProbe reports whether at least one enabled, non-evicted holder of
+// the node has automatic probing enabled. Test wiring without a subscription
+// lookup keeps the upstream-compatible probe-all behavior.
+func (p *GlobalNodePool) ShouldAutoProbe(hash node.Hash) bool {
+	entry, ok := p.GetEntry(hash)
+	if !ok || entry == nil {
+		return false
+	}
+	if p.subLookup == nil {
+		return true
+	}
+
+	for _, subID := range entry.SubscriptionIDs() {
+		sub := p.subLookup(subID)
+		if sub == nil || !sub.Enabled() || !sub.ActiveProbeEnabled() {
+			continue
+		}
+		managed, ok := sub.ManagedNodes().LoadNode(hash)
+		if ok && !managed.Evicted {
+			return true
+		}
+	}
+	return false
+}
+
 // MakeHealthyAndEnabledEvaluator builds a predicate for pool-context health
 // aggregates: the node must not be disabled by subscription state and must
 // satisfy the entry-local health checks.

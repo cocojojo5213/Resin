@@ -46,6 +46,7 @@ func TestAPIContract_SubscriptionRefreshAction_E2EHTTPSource(t *testing.T) {
 		"name":                    "sub-e2e",
 		"url":                     subscriptionSource.URL + "/sub",
 		"incremental_alive_nodes": true,
+		"active_probe_enabled":    false,
 	}, true)
 	if createRec.Code != http.StatusCreated {
 		t.Fatalf("create subscription status: got %d, want %d, body=%s", createRec.Code, http.StatusCreated, createRec.Body.String())
@@ -63,6 +64,9 @@ func TestAPIContract_SubscriptionRefreshAction_E2EHTTPSource(t *testing.T) {
 	}
 	if got := createBody["incremental_alive_nodes"]; got != true {
 		t.Fatalf("create subscription incremental_alive_nodes: got %v, want %v", got, true)
+	}
+	if got := createBody["active_probe_enabled"]; got != false {
+		t.Fatalf("create subscription active_probe_enabled: got %v, want %v", got, false)
 	}
 
 	refreshRec := doJSONRequest(
@@ -110,6 +114,9 @@ func TestAPIContract_SubscriptionRefreshAction_E2EHTTPSource(t *testing.T) {
 	}
 	if got := subBody["healthy_node_count"]; got != float64(0) {
 		t.Fatalf("subscription healthy_node_count after refresh: got %v, want %v", got, 0)
+	}
+	if got := subBody["active_probe_enabled"]; got != false {
+		t.Fatalf("subscription active_probe_enabled after refresh: got %v, want %v", got, false)
 	}
 
 	nodesRec := doJSONRequest(t, srv, http.MethodGet, "/api/v1/nodes?subscription_id="+subID, nil, true)

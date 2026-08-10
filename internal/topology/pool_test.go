@@ -594,6 +594,41 @@ func TestPool_IsNodeDisabled(t *testing.T) {
 	}
 }
 
+func TestPool_ShouldAutoProbeRequiresOneEligibleHolder(t *testing.T) {
+	subMgr := NewSubscriptionManager()
+	passthrough := subscription.NewSubscription("sub-pass", "Pass", "url", true, false)
+	passthrough.SetActiveProbeEnabled(false)
+	managed := subscription.NewSubscription("sub-managed", "Managed", "url", true, false)
+	subMgr.Register(passthrough)
+	subMgr.Register(managed)
+
+	pool := newTestPool(subMgr)
+	raw := json.RawMessage(`{"type":"ss","server":"1.1.1.1"}`)
+	h := node.HashFromRawOptions(raw)
+
+	passthrough.ManagedNodes().StoreNode(h, subscription.ManagedNode{Tags: []string{"pass"}})
+	pool.AddNodeFromSub(h, raw, passthrough.ID)
+	if pool.ShouldAutoProbe(h) {
+		t.Fatal("passthrough-only node should skip automatic probes")
+	}
+
+	managed.ManagedNodes().StoreNode(h, subscription.ManagedNode{Tags: []string{"managed"}})
+	pool.AddNodeFromSub(h, raw, managed.ID)
+	if !pool.ShouldAutoProbe(h) {
+		t.Fatal("shared node should be probed when one eligible holder enables probes")
+	}
+
+	managedNode, ok := managed.ManagedNodes().LoadNode(h)
+	if !ok {
+		t.Fatal("managed node missing")
+	}
+	managedNode.Evicted = true
+	managed.ManagedNodes().StoreNode(h, managedNode)
+	if pool.ShouldAutoProbe(h) {
+		t.Fatal("evicted managed holder should not request automatic probes")
+	}
+}
+
 func TestPool_MakeHealthyAndEnabledEvaluator_ExcludesDisabledNodes(t *testing.T) {
 	subMgr := NewSubscriptionManager()
 	enabledSub := subscription.NewSubscription("sub-enabled", "Enabled", "url", true, false)

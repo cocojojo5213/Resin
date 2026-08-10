@@ -101,7 +101,7 @@ func (mn *ManagedNodes) RangeNodes(fn func(node.Hash, ManagedNode) bool) {
 // Subscription represents a subscription's runtime state.
 // It has two synchronization layers:
 //   - mu protects mutable config fields
-//     (url/updateInterval/name/enabled/ephemeral/ephemeralNodeEvictDelayNs).
+//     (url/updateInterval/name/enabled/ephemeral/activeProbeEnabled/ephemeralNodeEvictDelayNs).
 //   - opMu serializes high-level operations (update/rename/eviction/delete)
 //     on the same subscription instance.
 //
@@ -126,6 +126,7 @@ type Subscription struct {
 	enabled               bool
 	ephemeral             bool
 	incrementalAliveNodes bool
+	activeProbeEnabled    bool
 	// ephemeralNodeEvictDelayNs is the per-subscription eviction delay for
 	// circuit-broken nodes when Ephemeral is enabled.
 	ephemeralNodeEvictDelayNs int64
@@ -163,6 +164,7 @@ func NewSubscription(id, name, url string, enabled, ephemeral bool) *Subscriptio
 		enabled:                   enabled,
 		ephemeral:                 ephemeral,
 		incrementalAliveNodes:     UpdateModeReplace,
+		activeProbeEnabled:        true,
 		ephemeralNodeEvictDelayNs: defaultEphemeralNodeEvictDelayNs,
 	}
 	empty := NewManagedNodes()
@@ -314,6 +316,21 @@ func (s *Subscription) IncrementalAliveNodes() bool {
 func (s *Subscription) SetIncrementalAliveNodes(v bool) {
 	s.mu.Lock()
 	s.incrementalAliveNodes = v
+	s.mu.Unlock()
+}
+
+// ActiveProbeEnabled reports whether automatic egress and latency probes may
+// be scheduled for nodes held by this subscription.
+func (s *Subscription) ActiveProbeEnabled() bool {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.activeProbeEnabled
+}
+
+// SetActiveProbeEnabled updates the automatic probe policy.
+func (s *Subscription) SetActiveProbeEnabled(v bool) {
+	s.mu.Lock()
+	s.activeProbeEnabled = v
 	s.mu.Unlock()
 }
 

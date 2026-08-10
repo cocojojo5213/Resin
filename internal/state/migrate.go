@@ -13,8 +13,9 @@ import (
 )
 
 const (
-	stateMigrationsPath = "migrations/state"
-	cacheMigrationsPath = "migrations/cache"
+	stateMigrationsPath     = "migrations/state"
+	cacheMigrationsPath     = "migrations/cache"
+	hostStateMigrationsPath = "migrations/host-state"
 
 	// Keep these version markers in sync with SQL files under migrations/state/.
 	// stateLegacyBaselineVersion must remain fixed to the highest migration
@@ -33,14 +34,17 @@ const (
 	stateBaseSchemaMigration = stateMigrationsPath + "/000001_state_base.up.sql"
 )
 
-//go:embed migrations/state/*.sql migrations/cache/*.sql
+//go:embed migrations/state/*.sql migrations/cache/*.sql migrations/host-state/*.sql
 var migrationsFS embed.FS
 
 type preMigrateHook func(db *sql.DB, driver migratedb.Driver) error
 
 // MigrateStateDB applies state.db migrations.
 func MigrateStateDB(db *sql.DB) error {
-	return migrateSQLiteDB(db, stateMigrationsPath, migrateDefaultTable, prepareLegacyStateBaseline)
+	if err := migrateSQLiteDB(db, stateMigrationsPath, migrateDefaultTable, prepareLegacyStateBaseline); err != nil {
+		return err
+	}
+	return migrateSQLiteDB(db, hostStateMigrationsPath, "host_schema_migrations", nil)
 }
 
 // MigrateCacheDB applies cache.db migrations.

@@ -454,6 +454,45 @@ func TestScanEgress_SkipsDisabledNodes(t *testing.T) {
 	}
 }
 
+func TestScanEgress_SkipsAutomaticProbeDisabledNodes(t *testing.T) {
+	subMgr := topology.NewSubscriptionManager()
+	sub := subscription.NewSubscription("sub1", "sub1", "url", true, false)
+	sub.SetActiveProbeEnabled(false)
+	subMgr.Register(sub)
+
+	pool := topology.NewGlobalNodePool(topology.PoolConfig{
+		SubLookup:              subMgr.Lookup,
+		MaxLatencyTableEntries: 16,
+		MaxConsecutiveFailures: func() int { return 3 },
+	})
+
+	hash := node.HashFromRawOptions([]byte(`{"type":"scan-egress-passthrough"}`))
+	pool.AddNodeFromSub(hash, []byte(`{"type":"scan-egress-passthrough"}`), "sub1")
+	sub.ManagedNodes().StoreNode(hash, subscription.ManagedNode{Tags: []string{"tag"}})
+
+	entry, ok := pool.GetEntry(hash)
+	if !ok {
+		t.Fatal("entry not found")
+	}
+	storeOutbound(entry)
+
+	var calls atomic.Int32
+	mgr := NewProbeManager(ProbeConfig{
+		Pool: pool,
+		Fetcher: func(_ node.Hash, _ string) ([]byte, time.Duration, error) {
+			calls.Add(1)
+			return []byte("ip=198.51.100.1"), 10 * time.Millisecond, nil
+		},
+	})
+
+	mgr.scanEgress()
+	time.Sleep(30 * time.Millisecond)
+
+	if got := calls.Load(); got != 0 {
+		t.Fatalf("passthrough node should be skipped by scanEgress, calls=%d", got)
+	}
+}
+
 func TestScanLatency_SkipsDisabledNodes(t *testing.T) {
 	subMgr := topology.NewSubscriptionManager()
 	sub := subscription.NewSubscription("sub1", "sub1", "url", false, false)

@@ -21,6 +21,9 @@ func TestNewSubscription(t *testing.T) {
 	if s.Ephemeral() {
 		t.Fatal("expected not ephemeral")
 	}
+	if !s.ActiveProbeEnabled() {
+		t.Fatal("expected automatic probing enabled by default")
+	}
 	if got, want := s.EphemeralNodeEvictDelayNs(), int64(72*time.Hour); got != want {
 		t.Fatalf("expected default ephemeral evict delay ns %d, got %d", want, got)
 	}
@@ -37,6 +40,14 @@ func TestSubscription_NameThreadSafe(t *testing.T) {
 	s.SetName("updated")
 	if s.Name() != "updated" {
 		t.Fatalf("expected updated, got %s", s.Name())
+	}
+}
+
+func TestSubscription_ActiveProbeEnabledThreadSafe(t *testing.T) {
+	s := NewSubscription("id1", "sub", "url", true, false)
+	s.SetActiveProbeEnabled(false)
+	if s.ActiveProbeEnabled() {
+		t.Fatal("expected automatic probing to be disabled")
 	}
 }
 
