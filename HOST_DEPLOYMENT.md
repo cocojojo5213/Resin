@@ -62,6 +62,28 @@ subscription policies, automatic probe eligibility, Tailnet-only listener,
 health endpoint, dashboard, real proxy egress, and an LDC refresh without
 printing subscription bodies or tokens.
 
+## Current deployment
+
+Verified on 2026-08-10:
+
+- Commit `bbcd5d8d6e0d5cabcb6318c2333c6421c901dfe8` is deployed as
+  `resin-host:bbcd5d8d6e0d` at local manifest digest
+  `sha256:ba892884b39eec15dcb69d53de87b2ae14b1a367d51a41830623460a15251944`.
+- The container is healthy on exact Tailnet `100.88.75.16:2260`; upstream state
+  migration version 8 and host migration version 1 are both clean. A real proxy
+  request to gstatic returned HTTP 204.
+- `Shadow` is the sole subscription with automatic probes enabled. `doing`,
+  `88订阅`, `100ldc@amd64`, `99@_Bay`, and `hello` have automatic probes
+  disabled. The live automatic-probe eligible set is 228 unique nodes.
+- The first trusted-passthrough LDC snapshot published 1,734 unique nodes from
+  226 measured and 2,151 passthrough bindings. Every primary node uses the
+  standardized摇摆熊 name; 259 regions were inferred and 19 explicitly unknown
+  nodes remain honestly unknown. Local and public protected sing-box reads
+  returned identical 1,734-node bytes.
+- The current state rollback is the mode-600 online backup at
+  `/home/ubuntu/services/shadow/runtime/backups/resin-last-pre-fork/state.db`;
+  runtime rollback uses official Resin `v1.2.0` at its previously pinned digest.
+
 ## Rollback
 
 1. Point Compose back to the recorded official Resin image digest.
